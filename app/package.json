@@ -70,7 +70,7 @@
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "artifactName": "Hive-${version}-mac.${ext}",
-      "x64ArchFiles": "**/node_modules/koffi/**",
+      "x64ArchFiles": "**/*.node",
       "extendInfo": {
         "NSHumanReadableCopyright": "Personal build"
       }
