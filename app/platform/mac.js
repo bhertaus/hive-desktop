@@ -99,7 +99,7 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
 
   // ---------- other app windows (holes in the dim while a folder is open) ----------
   function appWindowRects(ownWins) {
-    if (!M || (process.env.HIVE_TEST && !process.env.HIVE_HOLES)) return [];
+    if (!M || !process.env.HIVE_MAC_HOLES) return []; // off until verified on a Mac: crashed the CI run 43488860052 (2026-11-13)
     const wa = screen.getPrimaryDisplay().workArea, out = [], nb = Buffer.alloc(8), rb = Buffer.alloc(32);
     let arr = 0; try { arr = Number(M.windowList(1 /* OnScreenOnly */ | 16 /* ExcludeDesktopElements */, 0)); } catch (e) { return out; }
     if (!arr) return out;

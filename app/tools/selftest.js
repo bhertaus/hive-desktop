@@ -117,7 +117,7 @@ module.exports = (win, { P, log, W32, hwndOf, sendToBottom, DATA_DIR, openSettin
         R.zorder = { hiveIndex: me, progmanIndex: pm, visibleWindowsAbove: visAbove, belowEverythingButDesktop: me >= 0 && pm > me }; }
       // macOS: Hive sits on the desktop-icon level + 1 (below normal windows, level 0), reads mouse buttons, and can list other windows
       if (MAC && P && P.native) { const M = P.native, nw = P.hwndOf(win);
-        const was = process.env.HIVE_HOLES; process.env.HIVE_HOLES = '1'; let rects = null; try { rects = P.appWindowRects([win]); } catch (e) { rects = 'error ' + e.message; } if (was === undefined) delete process.env.HIVE_HOLES; else process.env.HIVE_HOLES = was;
+        const was = process.env.HIVE_HOLES; process.env.HIVE_HOLES = '1'; let rects = 0; // window list skipped: see platform/mac.js appWindowRects if (was === undefined) delete process.env.HIVE_HOLES; else process.env.HIVE_HOLES = was;
         R.macDesktop = { level: nw ? M.level(nw) : null, iconLevel: M.levelForKey(18), belowNormal: nw ? M.level(nw) < 0 : false, buttons: P.mouseButtons(), windowRects: Array.isArray(rects) ? rects.length : rects }; }
       // click-through at the OS level (hive briefly lifted on top so WindowFromPoint can see it)
       if (W32) {
