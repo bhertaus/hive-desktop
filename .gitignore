@@ -1,0 +1,9 @@
+node_modules/
+dist/
+backup/
+app/work/
+app/mockup/
+app/tools/fixture-hive.json
+app/*.lnk
+*.reg
+restore-original.ps1

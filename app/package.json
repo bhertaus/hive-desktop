@@ -1,0 +1,113 @@
+{
+  "name": "hive",
+  "productName": "Hive",
+  "version": "1.0.0-beta.3",
+  "description": "Honeycomb desktop launcher",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg --universal"
+  },
+  "build": {
+    "appId": "com.hive.desktop",
+    "productName": "Hive",
+    "asar": true,
+    "asarUnpack": [
+      "native/icons.ps1"
+    ],
+    "directories": {
+      "output": "C:/Users/bryer/hive-desktop/dist"
+    },
+    "files": [
+      "main.js",
+      "organize.js",
+      "platform/**/*",
+      "preload*.js",
+      "renderer/**/*",
+      "shared/**/*",
+      "native/**/*",
+      "assets/**/*",
+      "node_modules/@fontsource/**/*",
+      "node_modules/koffi/**/*",
+      "package.json",
+      "!tools/**",
+      "!mockup/**",
+      "!*.lnk",
+      "!Start Hive.cmd",
+      "!Stop Hive.cmd"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/hive.ico",
+      "artifactName": "Hive-${version}-Setup.${ext}",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Hive",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Hive-${version}-mac.${ext}",
+      "x64ArchFiles": "**/node_modules/koffi/**",
+      "extendInfo": {
+        "NSHumanReadableCopyright": "Personal build"
+      }
+    },
+    "dmg": {
+      "title": "Hive ${version}",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 150,
+          "y": 190
+        },
+        {
+          "x": 390,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
+    "@fontsource/outfit": "^5.3.0",
+    "@fontsource/quicksand": "^5.3.0",
+    "koffi": "^3.3.7"
+  },
+  "allowScripts": {
+    "electron@45.3.1": true,
+    "koffi@3.3.7": true
+  },
+  "devDependencies": {
+    "electron": "^45.3.1",
+    "electron-builder": "^26.18.0"
+  }
+}

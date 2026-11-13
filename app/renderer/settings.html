@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Hive Settings</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'; font-src 'self' file:; script-src 'self'">
+<link rel="stylesheet" href="../node_modules/@fontsource/outfit/500.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/outfit/600.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/nunito/700.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/quicksand/700.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/fredoka/600.css">
+<link rel="stylesheet" href="settings.css">
+</head><body>
+<header><svg class="logo" viewBox="0 0 40 36"><path d="M10 1h20l10 17-10 17H10L0 18z" fill="url(#lg)"/><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE296"/><stop offset="1" stop-color="#F7B66E"/></linearGradient></defs></svg>
+  <div><h1>Hive</h1><p>Your desktop honeycomb</p></div><span class="save-state" id="saveState" role="status">All changes saved</span></header>
+<main class="settings-shell">
+  <nav class="settings-nav" aria-label="Settings pages">
+    <button class="nav-item on" data-page="appearance"><span>◈</span>Appearance</button>
+    <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
+    <button class="nav-item" data-page="folders"><span>⬡</span>Folders</button>
+    <button class="nav-item" data-page="data"><span>◷</span>Data &amp; help</button>
+    <div class="nav-note"><b>Made for your desktop</b><small>Changes apply as you make them.</small></div>
+  </nav>
+  <div class="settings-pages" id="settingsPages">
+  <section data-page="appearance"><h2 class="style-heading">Style</h2><div id="styles"></div></section>
+  <section data-page="appearance"><h2>Shape</h2><p class="hint">Arrange your honeycomb. Choose a pattern or drag hexagons in the editor.</p><div id="shapes"></div></section>
+  <section data-page="settings"><h2>Hexagons</h2>
+    <label class="row"><span>Show folder names<small>Off: plain solid hexagons. Names still show when a folder opens.</small></span><input type="checkbox" id="showLabels" class="switch"></label>
+    <label class="row"><span>Show app icons<small>Small icons of what's inside, on each hexagon</small></span><input type="checkbox" id="showPreviews" class="switch"></label>
+    <label class="row"><span>Start Hive with Windows<small>Opens Hive by itself when you sign in</small></span><input type="checkbox" id="startWithWindows" class="switch"></label>
+    <label class="row"><span>Offer to sort new desktop items<small>When an installer or download drops something on your desktop, Hive offers to sort it into a honeycomb</small></span><input type="checkbox" id="suggestSort" class="switch"></label>
+    <label class="row"><span>Hide Windows desktop icons<small>Only hides them while Hive runs; your files stay where they are</small></span><input type="checkbox" id="hideDesktopIcons" class="switch"></label>
+    <div class="row"><span>Name font</span><div class="chips" id="fonts"></div></div>
+  </section>
+  <section data-page="folders"><h2>Folders</h2>
+    <div class="actions"><button id="newFolder">New folder</button><button id="import">Organize my desktop…</button><button id="undoImport" hidden>Undo last organize</button><button id="openHiveFiles">Open Hive files</button></div>
+    <p class="hint" id="importStatus" role="status"></p>
+    <p class="hint">To add apps, games or files, drag them onto a hexagon, or open a folder and press <b>Add apps</b>. Drag an app onto another hexagon to move it, or onto the desktop for a shortcut.</p>
+    <p class="hint" id="hotkeyHint"><b>Ctrl + Alt + Space</b> from anywhere brings Hive to the front with a search box: type a few letters and press Enter. Right-click a hexagon to give it an emoji or any colour.</p>
+  </section>
+  <section data-page="data"><h2>Get started</h2>
+    <div class="actions"><button id="replayTutorial">Replay desktop tour</button><button id="replaySettingsGuide">Replay Settings guide</button><button id="replayEditorGuide">Replay Customize guide</button></div>
+    <p class="hint">Learn the essentials for opening folders, organizing apps, and making Hive yours.</p>
+  </section>
+  <section data-page="data"><h2>Your data</h2>
+    <div class="actions"><button id="exportBackup">Export backup</button><button id="restoreBackup">Restore backup</button><button id="openData">Open data folder</button></div>
+    <p class="hint">Hive keeps your layout and shortcut copies in your Windows profile. Exported backups contain local file paths, so keep them private.</p>
+    <p class="hint" id="dataStatus" role="status"></p>
+  </section>
+  <section data-page="data"><h2>About Hive</h2><p class="hint">Hive stores links to apps and files. It does not move or delete your originals. Your layout backups stay on this PC unless you export one.</p></section>
+  </div>
+</main>
+<footer><span id="status"></span><button id="quit" class="ghost">Quit Hive</button></footer>
+<script src="geometry.js"></script>
+<script src="styles.js"></script>
+<script src="../shared/categorize.js"></script>
+<script src="settings.js"></script>
+</body></html>
