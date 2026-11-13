@@ -1,7 +1,7 @@
 # Hive for macOS: self-test on a real Mac (GitHub's macOS runners have a GUI session), then build an ad-hoc signed
 # universal .dmg and self-test the packaged app from it. Free on a private repo within the monthly Actions minutes.
 name: mac
-on: [push, workflow_dispatch]
+on: [workflow_dispatch] # run by hand: gh workflow run mac.yml (saves the free Mac minutes)
 jobs:
   mac:
     runs-on: macos-15
