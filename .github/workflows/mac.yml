@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - name: Make sure the Electron binary is there
+        run: '[ -x node_modules/electron/dist/Electron.app/Contents/MacOS/Electron ] || node node_modules/electron/install.js; ls node_modules/electron/dist | head; ls node_modules/koffi/build/koffi | head -30'
       - name: System
         run: uname -m; sw_vers; node --version
       - name: Check scripts
@@ -19,7 +21,8 @@ jobs:
       - name: Self-test (from source)
         run: |
           D="$RUNNER_TEMP/hive-src"; node tools/make-fixture.js "$D"
-          HIVE_TEST=1 HIVE_DATA="$D" perl -e 'alarm shift; exec @ARGV' 600 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . || true
+          HIVE_TEST=1 HIVE_DATA="$D" perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 600 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . || echo "electron exit $?"
+          tail -40 "$D/hive.log" || true
           node tools/check-selftest.js "$D/selftest.json"
       - name: App icon (1024 px)
         run: sips -s format png assets/hive.ico --out build/icon-256.png && sips -z 1024 1024 build/icon-256.png --out build/icon.png
@@ -32,11 +35,12 @@ jobs:
           DMG=$(ls dist/*.dmg | head -1); hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/hivedmg
           ls -la /tmp/hivedmg; cp -R /tmp/hivedmg/Hive.app "$RUNNER_TEMP/Hive.app"; hdiutil detach /tmp/hivedmg
           D="$RUNNER_TEMP/hive-pkg"; node tools/make-fixture.js "$D"
-          HIVE_TEST=1 HIVE_DATA="$D" HIVE_TEST_HARNESS="$PWD/tools/selftest.js" perl -e 'alarm shift; exec @ARGV' 600 "$RUNNER_TEMP/Hive.app/Contents/MacOS/Hive" || true
+          HIVE_TEST=1 HIVE_DATA="$D" HIVE_TEST_HARNESS="$PWD/tools/selftest.js" perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 600 "$RUNNER_TEMP/Hive.app/Contents/MacOS/Hive" || echo "hive exit $?"
+          tail -40 "$D/hive.log" || true
           node tools/check-selftest.js "$D/selftest.json"
       - name: Collect results
         if: always()
-        run: mkdir -p ../results && for d in hive-src hive-pkg; do [ -d "$RUNNER_TEMP/$d" ] && mkdir -p ../results/$d && cp "$RUNNER_TEMP/$d"/{selftest.json,hive.log,*.png} ../results/$d/ 2>/dev/null; done; true
+        run: mkdir -p ../results && for d in hive-src hive-pkg; do [ -d "$RUNNER_TEMP/$d" ] && mkdir -p ../results/$d && cp "$RUNNER_TEMP/$d"/selftest.json "$RUNNER_TEMP/$d"/hive.log "$RUNNER_TEMP/$d"/*.png ../results/$d/ 2>/dev/null || true; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: selftest-results, path: results }
