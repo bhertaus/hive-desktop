@@ -317,7 +317,7 @@ function checkPress() {
   if (!pp.replayed && now - pp.t > 120) {
     pp.replayed = now; const held = (P.mouseButtons() & 1) !== 0;
     rec('replayed a press Windows swallowed', pp.x + ',' + pp.y, held ? '(button still down)' : '(button already released)');
-    if (now - lastReplayLog > 60000) { lastReplayLog = now; log('input guard: Windows swallowed a click on Hive; replayed it'); }
+    if (now - lastReplayLog > 60000) { lastReplayLog = now; log('input guard: the system swallowed a click on Hive; replayed it'); }
     try { win.webContents.sendInputEvent({ type: 'mouseDown', x: pp.x, y: pp.y, button: 'left', clickCount: 1 });
       if (!held) win.webContents.sendInputEvent({ type: 'mouseUp', x: pp.x, y: pp.y, button: 'left', clickCount: 1 }); } catch (e) {}
   } else if (pp.replayed && now - pp.replayed > 600) { pendingPress = null; clickLost({ x: pp.x + win.getBounds().x, y: pp.y + win.getBounds().y }); }

@@ -185,7 +185,7 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
     let f;
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p || '')) { f = path.join(dir, base + '.webloc'); fs.writeFileSync(f, webloc(p)); }
     else if (isShortcut(p)) { f = path.join(dir, path.basename(p)); copyShortcut(p, f); }
-    else { f = path.join(dir, path.basename(p)); fs.symlinkSync(p, f); }
+    else { f = path.join(dir, base + (/\.app$/i.test(p) ? '.app' : path.extname(p))); fs.symlinkSync(p, f); } // named like the app in Hive
     return f;
   }
   const makeShortcut = (f, target) => fs.symlinkSync(target, f); // self-test: a fake ~/Applications entry
