@@ -1,0 +1,116 @@
+{
+ "boot": {
+  "folders": 7,
+  "items": 30,
+  "withIcon": 30,
+  "names": "Test Group 1(3) Test Group 2(3) Test Group 3(6) Test Group 4(1) Test Group 5(1) Test Group 6(12) Test Group 7(4)",
+  "hexes": 7,
+  "font": "Outfit, \"Segoe UI Variable Display\", \"Segoe UI\", system-ui, sans-serif",
+  "fontLoaded": true,
+  "win": [
+   1024,
+   681
+  ],
+  "dpr": 1
+ },
+ "welcome": {
+  "darkFirst": true,
+  "first": {
+   "title": "Hi, I’m Hive",
+   "hexes": 9,
+   "cycling": true,
+   "dropped": "none"
+  },
+  "flashing": false,
+  "restored": true,
+  "neverSavedBorrowedStyle": true,
+  "last": {
+   "title": "Make it yours",
+   "ok": "OK, let’s go"
+  },
+  "finished": true,
+  "clicksPassThrough": true,
+  "desktopUnchanged": true
+ },
+ "shapes": {
+  "branch": "0 overlaps, 0 not touching",
+  "wreath": "0 overlaps, 0 not touching",
+  "infinity": "0 overlaps, 0 not touching",
+  "sierpinski": "0 overlaps, 0 not touching",
+  "islands": "0 overlaps, 0 not touching",
+  "twin": "0 overlaps, 0 not touching",
+  "lightning": "0 overlaps, 0 not touching",
+  "flower": "0 overlaps, 0 not touching",
+  "triangle": "0 overlaps, 0 not touching",
+  "arrow": "0 overlaps, 0 not touching",
+  "wave": "0 overlaps, 0 not touching",
+  "signature": "0 overlaps, 0 not touching",
+  "bloom": "0 overlaps, 0 not touching",
+  "ribbon": "0 overlaps, 0 not touching",
+  "column": "0 overlaps, 0 not touching",
+  "dock": "0 overlaps, 0 not touching",
+  "lattice": "0 overlaps, 0 not touching",
+  "star": "0 overlaps, 0 not touching",
+  "chevron": "0 overlaps, 0 not touching"
+ },
+ "drag": {
+  "target": {
+   "x": -4.25,
+   "y": 0.4331,
+   "half": true
+  },
+  "landed": {
+   "x": -4.25,
+   "y": 0.4331
+  },
+  "onHalfSlot": true,
+  "overlaps": 0,
+  "shape": "custom"
+ },
+ "styleMs": {
+  "pastel": 156,
+  "jewel": 68,
+  "candy": 282,
+  "pop": 221,
+  "onyx": 501,
+  "midnight": 18,
+  "neon": 11,
+  "synth": 349,
+  "terminal": 83,
+  "graphite": 89,
+  "marble": 109,
+  "granite": 91,
+  "walnut": 50,
+  "metal": 16,
+  "blueprint": 137,
+  "crystal": 119,
+  "stained": 33,
+  "aurora": 36,
+  "holo": 93,
+  "ombre-dusk": 181,
+  "spectrum": 19,
+  "glass": 20,
+  "tint": 12
+ },
+ "settings": {
+  "styles": 23,
+  "shapes": 16,
+  "on": [
+   "Jewel"
+  ]
+ },
+ "settingsClickChangedStyle": "jewel",
+ "editorHexes": 7,
+ "editorSelectionCount": 2,
+ "editorDraft": {
+  "desktopUnchanged": true,
+  "previewChanged": true,
+  "applyAvailable": true,
+  "applied": true,
+  "appliedOnlySelected": true,
+  "desktopRendered": true,
+  "palettePreviewOnly": true
+ },
+ "error": "Error: Script failed to execute, this normally means an error was thrown. Check the renderer console for the error.",
+ "platform": "darwin-x64"
+}

@@ -1,0 +1,6 @@
+[2026-11-13T19:42:32.402Z] koffi unavailable on macOS, desktop level off: Cannot find the native Koffi module; did you bundle it correctly?
+[2026-11-13T19:42:33.285Z] hotkey Control+Alt+Space
+[2026-11-13T19:42:36.258Z] shown {"x":0,"y":25,"width":1024,"height":681} scale 1
+[2026-11-13T19:42:49.191Z] diag fixed: hexagon stuck mid-drag
+[2026-11-13T19:43:18.647Z] settings: Uncaught TypeError: Cannot read properties of null (reading 'click')
+[2026-11-13T19:43:18.691Z] [test] done
