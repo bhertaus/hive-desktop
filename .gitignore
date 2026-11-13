@@ -8,3 +8,4 @@ app/*.lnk
 *.reg
 restore-original.ps1
 app/build/winlist
+work-ci/
