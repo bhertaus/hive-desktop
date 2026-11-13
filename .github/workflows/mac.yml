@@ -1,5 +1,5 @@
-# Hive for macOS: self-test on a real Mac (GitHub's macOS runners have a GUI session), then build an ad-hoc signed
-# universal .dmg and self-test the packaged app from it. Free on a private repo within the monthly Actions minutes.
+# Hive for macOS: self-test on a real Mac (GitHub's macOS runners have a GUI session), then build ad-hoc signed
+# Apple Silicon + Intel .dmgs (separate, ~half the size of one universal) and self-test the packaged app from it. Free on a private repo within the monthly Actions minutes.
 name: mac
 on: [workflow_dispatch] # run by hand: gh workflow run mac.yml (saves the free Mac minutes)
 jobs:
@@ -18,6 +18,8 @@ jobs:
         run: uname -m; sw_vers; node --version
       - name: Check scripts
         run: for f in main.js organize.js platform/*.js tools/selftest.js tools/check-selftest.js tools/make-fixture.js renderer/*.js shared/*.js preload*.js; do node --check "$f"; done
+      - name: Window-list helper (native, universal)
+        run: clang -O2 -arch arm64 -arch x86_64 native/mac/winlist.c -framework CoreGraphics -framework CoreFoundation -o build/winlist && lipo -archs build/winlist && codesign -s - -f build/winlist
       - name: Self-test (from source)
         run: |
           D="$RUNNER_TEMP/hive-src"; node tools/make-fixture.js "$D"
@@ -26,21 +28,34 @@ jobs:
           node tools/check-selftest.js "$D/selftest.json"
       - name: App icon (1024 px)
         run: sips -s format png assets/hive.ico --out build/icon-256.png && sips -z 1024 1024 build/icon-256.png --out build/icon.png
-      - name: Build universal .dmg (ad-hoc signed)
-        run: npx electron-builder --mac dmg --universal --publish never -c.directories.output=dist
-      - name: Verify signature
-        run: codesign -dv --verbose=2 dist/mac-universal/Hive.app 2>&1 | head -20; codesign --verify --deep --strict dist/mac-universal/Hive.app && echo SIGNATURE_OK; lipo -archs dist/mac-universal/Hive.app/Contents/MacOS/Hive
-      - name: Install from the .dmg and self-test the installed app
+      - name: Build .dmg files (Apple Silicon + Intel, ad-hoc signed)
+        run: npx electron-builder --mac dmg --arm64 --x64 --publish never -c.directories.output=dist
+      - name: Verify signatures and sizes
         run: |
-          DMG=$(ls dist/*.dmg | head -1); hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/hivedmg
+          ls -la dist/*.dmg
+          for a in mac-arm64 mac; do codesign --verify --deep --strict dist/$a/Hive.app && echo "SIGNATURE_OK $a"; lipo -archs dist/$a/Hive.app/Contents/MacOS/Hive; ls dist/$a/Hive.app/Contents/Resources/winlist; done
+      - name: Install from the Apple Silicon .dmg and self-test the installed app
+        run: |
+          DMG=$(ls dist/*arm64.dmg | head -1); hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/hivedmg
           ls -la /tmp/hivedmg; cp -R /tmp/hivedmg/Hive.app "$RUNNER_TEMP/Hive.app"; hdiutil detach /tmp/hivedmg
           D="$RUNNER_TEMP/hive-pkg"; node tools/make-fixture.js "$D"
           HIVE_TEST=1 HIVE_DATA="$D" HIVE_TEST_HARNESS="$PWD/tools/selftest.js" perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 600 "$RUNNER_TEMP/Hive.app/Contents/MacOS/Hive" || echo "hive exit $?"
           tail -40 "$D/hive.log" || true
           node tools/check-selftest.js "$D/selftest.json"
+      - name: Intel .dmg, installed and self-tested through Rosetta (best effort)
+        continue-on-error: true
+        run: |
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license || true
+          DMG=$(ls dist/*x64.dmg | head -1); hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/hivedmgx
+          cp -R /tmp/hivedmgx/Hive.app "$RUNNER_TEMP/HiveX.app"; hdiutil detach /tmp/hivedmgx
+          lipo -archs "$RUNNER_TEMP/HiveX.app/Contents/MacOS/Hive"
+          D="$RUNNER_TEMP/hive-x64"; node tools/make-fixture.js "$D"
+          HIVE_TEST=1 HIVE_DATA="$D" HIVE_TEST_HARNESS="$PWD/tools/selftest.js" perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 600 arch -x86_64 "$RUNNER_TEMP/HiveX.app/Contents/MacOS/Hive" || echo "hive x64 exit $?"
+          tail -40 "$D/hive.log" || true
+          node tools/check-selftest.js "$D/selftest.json"
       - name: Collect results
         if: always()
-        run: mkdir -p ../results && for d in hive-src hive-pkg; do [ -d "$RUNNER_TEMP/$d" ] && mkdir -p ../results/$d && cp "$RUNNER_TEMP/$d"/selftest.json "$RUNNER_TEMP/$d"/hive.log "$RUNNER_TEMP/$d"/*.png ../results/$d/ 2>/dev/null || true; done; true
+        run: mkdir -p ../results && for d in hive-src hive-pkg hive-x64; do [ -d "$RUNNER_TEMP/$d" ] && mkdir -p ../results/$d && cp "$RUNNER_TEMP/$d"/selftest.json "$RUNNER_TEMP/$d"/hive.log "$RUNNER_TEMP/$d"/*.png ../results/$d/ 2>/dev/null || true; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: selftest-results, path: results }

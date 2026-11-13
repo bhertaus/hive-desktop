@@ -1,8 +1,10 @@
 HIVE DESKTOP — macOS personal build
-Universal (Apple Silicon + Intel) | macOS 12 or newer
+Two downloads, one per chip | macOS 12 or newer
 
 INSTALL
-1. Open Hive-<version>-mac.dmg and drag Hive onto the Applications folder.
+0. Pick your file: Apple menu → About This Mac. "Chip: Apple M1/M2/M3/M4" → Hive-<version>-mac-arm64.dmg.
+   "Processor: Intel" → Hive-<version>-mac-x64.dmg.
+1. Open the .dmg and drag Hive onto the Applications folder.
 2. Open Applications and double-click Hive. macOS will say it "can't be verified"
    (this build is ad-hoc signed, not notarized by Apple). Click Done / Cancel, then:
      macOS 15 Sequoia and newer: System Settings → Privacy & Security → scroll down →
@@ -14,6 +16,7 @@ INSTALL
    It has no Dock icon unless Settings is open.
 
 WHAT'S DIFFERENT FROM WINDOWS
+• While a folder is open, your other windows stay bright and usable (like Windows); only the bare desktop dims.
 • Hexagons sit just above Finder's desktop icons and below every app window, on every Space.
 • Search shortcut: ⌃ ⌥ Space (Control-Option-Space). Settings shows the one in use.
 • Add apps lists /Applications, ~/Applications, /System/Applications and Steam games.

@@ -10,7 +10,7 @@
     { name: 'Media', color: 'rose', test: n => /youtube|spotify|music|tiktok|instagram|netflix|disney|prime video|hulu|\bvlc\b|plex|twitch|crunchyroll|anime|ani\.pm|wallpaper engine|podcast|soundcloud|apple tv/i.test(n) },
     { name: 'Social', color: 'sky', test: n => /discord|slack|\bteams\b|telegram|whatsapp|zoom|messenger|signal|reddit|facebook|snapchat|twitter|^x$|threads|skype/i.test(n) },
     { name: 'Development', color: 'lavender', test: n => /roblox studio|visual studio|vs ?code|android studio|unity|unreal|godot|github|\bgit\b|python|node\.?js|docker|terminal|powershell|\bcmd\b|command prompt|pycharm|intellij|jetbrains|arduino|postman|rojo|opencode|cursor|windsurf|sublime|notepad\+\+/i.test(n) },
-    { name: 'Web', color: 'aqua', test: (n, ext, target) => /chrome|edge|firefox|brave|opera|vivaldi|browser|gmail|outlook|google/i.test(n) || (ext === '.url' && /^https?:/i.test(target)) },
+    { name: 'Web', color: 'aqua', test: (n, ext, target) => /chrome|edge|firefox|brave|opera|vivaldi|browser|gmail|outlook|google/i.test(n) || (/^\.(url|webloc|inetloc)$/.test(ext) && /^https?:/i.test(target)) },
     // loose documents, pictures, zips and folders (anything that is not an app or a shortcut)
     { name: 'General files', color: 'sage', test: (n, ext) => !SHORTCUT.includes(ext) },
     { name: 'Misc', color: 'lilac', test: () => true },

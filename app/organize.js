@@ -73,7 +73,7 @@ module.exports = function organizer({ app, shell, fs, path, crypto, log, DATA_DI
     try { fs.mkdirSync(toDir, { recursive: true }); const to = freeName(toDir, path.basename(from)); fs.renameSync(from, to);
       if (!exists(to) || exists(from)) throw new Error('move could not be confirmed');
       moves.push({ from, to, kind }); shellNotify(0x4 /* SHCNE_DELETE */, from); return to;
-    } catch (e) { problems.push({ name: path.basename(from), why: e.code === 'EXDEV' ? 'on a different drive' : e.code === 'EPERM' || e.code === 'EACCES' ? 'needs admin rights' : e.code === 'EBUSY' ? 'in use' : e.message });
+    } catch (e) { problems.push({ name: path.basename(from), why: e.code === 'EXDEV' ? 'on a different drive' : e.code === 'EPERM' || e.code === 'EACCES' ? (P.id === 'mac' ? 'macOS has not allowed Hive into this folder (System Settings > Privacy & Security > Files and Folders)' : 'needs admin rights') : e.code === 'EBUSY' ? 'in use' : e.message });
       log('import: could not move', from, e.message); return null; }
   }
   const under = (p, from) => { const a = p.toLowerCase(), b = from.toLowerCase(); return a === b || a.startsWith(b.endsWith(path.sep) ? b : b + path.sep); };
@@ -81,8 +81,8 @@ module.exports = function organizer({ app, shell, fs, path, crypto, log, DATA_DI
   // old paths written inside text (shortcut arguments, .url files), with \ or / separators
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const remapText = list => t => { if (!t) return t; let o = t;
-    for (const m of list) for (const [from, to] of [[m.from, m.to], [m.from.replace(/\\/g, '/'), m.to.replace(/\\/g, '/')]])
-      o = o.replace(new RegExp(reEsc(from) + '(?=$|[\\\\/"\'\\s;,])', 'gi'), () => to);
+    for (const m of list) for (const [from, to] of [[m.from, m.to], [m.from.replace(/\\/g, '/'), m.to.replace(/\\/g, '/')], [encodeURI(m.from.replace(/\\/g, '/')), encodeURI(m.to.replace(/\\/g, '/'))]])
+      o = o.replace(new RegExp(reEsc(from) + '(?=$|[\\\\/"\'\\s;,<])', 'gi'), () => to);
     return o; };
   function lnkFiles(dir, depth, out) { let es = []; try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
     for (const e of es) { const f = path.join(dir, e.name); if (e.isDirectory() && depth > 0 && !/\.app$/i.test(e.name)) lnkFiles(f, depth - 1, out); else if (P.isShortcutEntry(e, dir)) out.push(f); } return out; }
@@ -106,7 +106,7 @@ module.exports = function organizer({ app, shell, fs, path, crypto, log, DATA_DI
         const ba = back ? back.args || '' : '', argsOk = ba === na || (ba.length >= 250 && na.startsWith(ba)); // Windows reads back only ~260 characters of arguments
         if (!back || low(back.target) !== low(nt) || !exists(nt) || !argsOk || (nc && !exists(nc))) throw new Error('shortcut still points at the old place');
         fixed.push({ file: f, before, after: { target: nt, cwd: nc, icon: ni, iconIndex: s.iconIndex, args: na } });
-      } catch (e) { broken.push({ name: path.basename(f, '.lnk'), why: e.message || 'needs admin rights' }); log('import: shortcut fix failed', f, e.message);
+      } catch (e) { broken.push({ name: path.basename(f, path.extname(f)), why: e.message || 'needs admin rights' }); log('import: shortcut fix failed', f, e.message);
         try { P.writeShortcut(f, before); } catch (err) {} } // never leave a half-fixed shortcut
     }
     return { fixed, broken };
@@ -201,7 +201,7 @@ module.exports = function organizer({ app, shell, fs, path, crypto, log, DATA_DI
     const flush = () => { timer = null; const now = Date.now(), fresh = [];
       for (const p of pending) { const k = low(p); if (known.has(k) || !exists(p)) continue; known.add(k);
         const until = ignored.get(k); if (until && until > now) continue;
-        const n = path.basename(p); if (partial.test(n) || n.startsWith('~$') || /^desktop\.ini$|^thumbs\.db$/i.test(n) || n.startsWith('.')) { known.delete(k); continue; }
+        const n = path.basename(p); if (partial.test(n) || n.startsWith('~$') || /^desktop\.ini$|^thumbs\.db$/i.test(n) || /^(Screenshot|Screen Recording) /i.test(n) || n.startsWith('.')) { known.delete(k); continue; }
         fresh.push(p); }
       pending.clear();
       if (!fresh.length) return;

@@ -10,7 +10,7 @@ const checks = [
   ['Customize editor: drafts, apply, discard', () => R.editorDraft && Object.values(R.editorDraft).every(Boolean)],
   ['arranging: patterns, drag, save as mine', () => ['appliedAtOnce', 'untouched', 'editorUp', 'stillUntouched', 'applied', 'customCard', 'folds'].every(k => g('arrange.' + k))],
   ['saved look brings back colours + style', () => { const l = g('arrange.look'); return l && l.saved && l.styleBack && l.slotsBack && l.hexBack; }],
-  ['click-through follows the cursor', () => g('clickThrough.overHex') === true && g('clickThrough.leftScreen') === false && g('clickThrough.backOnHex') === true && g('clickThrough.emptyDesktop') === false],
+  ['click-through follows the cursor', () => g('clickThroughCursor.overHex') === true && g('clickThroughCursor.leftScreen') === false && g('clickThroughCursor.backOnHex') === true && g('clickThroughCursor.emptyDesktop') === false],
   ['folder opens with its items', () => g('panel.items') >= 3 && g('afterClose.panelGone')],
   ['launching an app works', () => g('launch.returned') === true && g('launch.markerWritten') === true],
   ['missing app reports failure', () => R.launchMissing === false],
@@ -32,7 +32,7 @@ const checks = [
 ];
 if (/^darwin/.test(R.platform || '')) checks.push(
   ['Mac: Hive sits on the desktop level, below app windows', () => g('macDesktop.belowNormal') && g('macDesktop.level') === g('macDesktop.iconLevel') + 1],
-  ['Mac: mouse buttons and window list readable', () => g('macDesktop.buttons') === 0 && typeof g('macDesktop.windowRects') === 'number'],
+  ['Mac: mouse buttons readable, window-list helper running', () => g('macDesktop.buttons') === 0 && g('macDesktop.windowRects') >= 0 && g('macDesktop.helper.running') === true],
   ['Mac: real app icons in the picker', () => g('picker.iconsLoaded') > 0]);
 let bad = 0; for (const [name, fn] of checks) { let ok = false; try { ok = !!fn(); } catch (e) {} if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name); }
 if (R.error) console.log('error:', R.error);

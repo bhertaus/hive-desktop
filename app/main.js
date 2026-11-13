@@ -1,7 +1,7 @@
 // Hive — main process. A transparent, click-through window on the primary monitor that lives on the
 // desktop layer: above the wallpaper (Wallpaper Engine keeps running untouched), below every normal window.
 const { app, BrowserWindow, screen, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut } = require('electron');
-const path = require('path'), fs = require('fs'), crypto = require('crypto'), { execFile } = require('child_process');
+const path = require('path'), fs = require('fs'), crypto = require('crypto');
 const { categorize } = require('./shared/categorize');
 
 const DATA_DIR = process.env.HIVE_DATA || path.join(app.getPath('appData'), 'Hive');
@@ -10,6 +10,7 @@ const DATA_FILE = path.join(DATA_DIR, 'hive.json'), ICON_DIR = path.join(DATA_DI
 fs.mkdirSync(ICON_DIR, { recursive: true });
 // Keep diagnostics in Hive's own log file. Writing to inherited stdout can throw EPIPE
 // after the launcher closes its pipe, which must never take down the main process.
+const STARTED = Date.now();
 const log = (...a) => {
   const line = `[${new Date().toISOString()}] ${a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}\n`;
   try { fs.appendFileSync(path.join(DATA_DIR, 'hive.log'), line); } catch (e) {}
@@ -132,7 +133,7 @@ async function launch(p) {
 }
 
 // ---------- window ----------
-let win = null, tray = null;
+let win = null, tray = null, quitting = false; app.on('before-quit', () => { quitting = true; });
 function primaryBounds() { return screen.getPrimaryDisplay().workArea; }
 function createWindow() {
   const b = primaryBounds();
@@ -142,6 +143,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false },
   });
   win.setIgnoreMouseEvents(true);
+  win.on('close', e => { if (!quitting) e.preventDefault(); }); // Cmd+W / Alt+F4 must not destroy the hexagon layer
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { win.showInactive(); pinToDesktop(win); log('shown', b, 'scale', screen.getPrimaryDisplay().scaleFactor); });
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (/error|\[test\]/i.test(m) || e.level === 'error') log('renderer:', m); });
@@ -249,22 +251,22 @@ ipcMain.handle('dragOut', async (e, p, name, dryRun, iconUrl) => { // dryRun (se
     const isUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(p || ''), isApp = P.isVirtual(p); if (!p || (!isUrl && !isApp && !fs.existsSync(p))) return false;
     const dir = path.join(DRAG_DIR, String(Date.now())); fs.mkdirSync(dir, { recursive: true });
     const base = String(name || path.basename(p, path.extname(p))).replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || 'Shortcut';
-    lastDragFile = null; const f = P.makeDragFile(dir, p, base);
+    lastDragFile = null; const started = Date.now(); const f = P.makeDragFile(dir, p, base);
     lastDragFile = f;
     if (dryRun || process.env.HIVE_DRYDRAG) return true; // tests never start a real Windows drag (it would follow the owner's mouse)
     let img = null; try { const ip = iconUrl && /^file:/i.test(iconUrl) ? P.fromFileUrl(iconUrl) : ''; // the item's own 256 px icon, shown at 72 px
       if (ip && fs.existsSync(ip)) { const n = nativeImage.createFromPath(ip); if (!n.isEmpty()) img = n.resize({ width: 72, height: 72, quality: 'best' }); } } catch (err) {}
     if (!img) img = await app.getFileIcon(isUrl || isApp ? f : p, { size: 'large' });
-    const started = Date.now(); rec('drag-out start', path.basename(f)); e.sender.startDrag({ file: f, icon: img }); rec('drag-out startDrag returned');
+    rec('drag-out start', path.basename(f)); e.sender.startDrag({ file: f, icon: img }); rec('drag-out startDrag returned');
     // tell the page only once the mouse button is up, so it never gets stuck thinking a drag is still going
     for (let i = 0; i < 1200 && (P.mouseButtons() & 1); i++) await new Promise(r => setTimeout(r, 50));
     rec('drag-out finished (button up)'); const c = screen.getCursorScreenPoint(), wb = win.getBounds();
     // Over the empty desktop Windows itself takes the drop (so the icon lands exactly where it was let go); find that new file
     let landed = null; const stem = path.basename(f, path.extname(f)).toLowerCase();
     await new Promise(r => setTimeout(r, 400)); // Explorer writes the file just after the drop
-    for (const d of [app.getPath('desktop')]) { try { for (const n of fs.readdirSync(d)) { const p = path.join(d, n);
-      if (n.toLowerCase().startsWith(stem) && path.extname(n).toLowerCase() === path.extname(f).toLowerCase() && fs.statSync(p).birthtimeMs >= started - 500) { landed = p; break; } } } catch (err) {} }
-    if (landed) { organizer.ignoreOnce(landed); rec('drag-out landed on the desktop', path.basename(landed)); log('drag-out: Windows put it on the desktop', landed); }
+    for (const d of [desktopDir()]) { try { for (const n of fs.readdirSync(d)) { const p = path.join(d, n);
+      if (n.toLowerCase().startsWith(stem) && path.extname(n).toLowerCase() === path.extname(f).toLowerCase() && fs.lstatSync(p).birthtimeMs >= started - 500) { landed = p; break; } } } catch (err) {} }
+    if (landed) { organizer.ignoreOnce(landed); rec('drag-out landed on the desktop', path.basename(landed)); log('drag-out: the system put it on the desktop', landed); }
     try { e.sender.sendInputEvent({ type: 'mouseUp', x: c.x - wb.x, y: c.y - wb.y, button: 'left', clickCount: 1 }); } catch (err) {} // Windows' drag swallows the release; tell the page
     return landed ? { desktop: landed } : true;
   } catch (err) { log('drag out failed', err.message); return false; }
@@ -280,7 +282,7 @@ let appsCache = null, appsAt = 0;
 const JUNK_APP = /uninstall|\bhelp\b|readme|read me|documentation|manual|release notes|website|license|changelog|what.?s new|on the web|^about\b|\bsetup\b|repair|troubleshoot|debug(ger)? ?(tool|console)?$|feedback hub/i;
 async function listApps() {
   if (appsCache && Date.now() - appsAt < 120000) return appsCache;
-  const out = [], seen = new Set(), add = a => { const k = a.name.toLowerCase().replace(/\s+/g, ' ').trim(); if (!a.name || seen.has(k) || JUNK_APP.test(a.name)) return; seen.add(k); out.push(a); };
+  const out = [], seen = new Set(), add = a => { const k = a.name.toLowerCase().replace(/\s+/g, ' ').trim(); if (!a.name || seen.has(k) || (MAC ? /uninstall/i : JUNK_APP).test(a.name)) return; seen.add(k); out.push(a); };
   const TEST = !!(process.env.HIVE_TEST || process.env.HIVE_DATA) && !process.env.HIVE_REAL_APPS; // reading the real list is read-only, so a test may ask for it
   await P.collectApps(add, describe, TEST);
   out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -288,7 +290,7 @@ async function listApps() {
 }
 ipcMain.handle('listApps', (e, fresh) => { if (fresh) appsCache = null; return listApps(); });
 ipcMain.handle('pickFiles', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Add to Hive', defaultPath: app.getPath('desktop'), properties: ['openFile', 'multiSelections'],
+  const r = await dialog.showOpenDialog(win, { title: 'Add to Hive', defaultPath: MAC ? '/Applications' : app.getPath('desktop'), properties: ['openFile', 'multiSelections'],
     filters: [{ name: 'Apps, games and files', extensions: ['*'] }] });
   return r.canceled ? [] : r.filePaths;
 });
@@ -316,7 +318,7 @@ function checkPress() {
   const pp = pendingPress; if (!pp || !win || win.isDestroyed()) return; const now = Date.now();
   if (!pp.replayed && now - pp.t > 120) {
     pp.replayed = now; const held = (P.mouseButtons() & 1) !== 0;
-    rec('replayed a press Windows swallowed', pp.x + ',' + pp.y, held ? '(button still down)' : '(button already released)');
+    rec('replayed a press the system swallowed', pp.x + ',' + pp.y, held ? '(button still down)' : '(button already released)');
     if (now - lastReplayLog > 60000) { lastReplayLog = now; log('input guard: the system swallowed a click on Hive; replayed it'); }
     try { win.webContents.sendInputEvent({ type: 'mouseDown', x: pp.x, y: pp.y, button: 'left', clickCount: 1 });
       if (!held) win.webContents.sendInputEvent({ type: 'mouseUp', x: pp.x, y: pp.y, button: 'left', clickCount: 1 }); } catch (e) {}
@@ -331,7 +333,7 @@ async function saveReport(reason) {
   const now = Date.now(), ago = t => ((t - now) / 1000).toFixed(2).padStart(7) + 's';
   const txt = [`Hive problem report, ${new Date(now).toString()}`, `Reason: ${reason}`,
     `Window: catching clicks=${wantInteractive} focusable=${win.isFocusable()} visible=${win.isVisible()} on top=${win.isAlwaysOnTop()}`, '',
-    '--- what Windows saw (mouse buttons: 1 = left, 2 = right; click-through changes; drags) ---', ...ring.map(([t, m]) => `${ago(t)}  ${m}`), '',
+    '--- what the system saw (mouse buttons: 1 = left, 2 = right; click-through changes; drags) ---', ...ring.map(([t, m]) => `${ago(t)}  ${m}`), '',
     '--- what the Hive page saw ---', typeof page === 'string' ? page : [JSON.stringify(page.state, null, 1), ...page.tape.map(([t, m]) => `${ago(t)}  ${m}`)].join('\r\n')].join('\r\n');
   try { fs.mkdirSync(REPORT_DIR, { recursive: true }); const f = path.join(REPORT_DIR, `problem-${new Date(now).toISOString().replace(/[:.]/g, '-')}.txt`); fs.writeFileSync(f, txt);
     const old = fs.readdirSync(REPORT_DIR).filter(n => /^problem-/.test(n)).sort(); old.slice(0, Math.max(0, old.length - 20)).forEach(n => fs.unlinkSync(path.join(REPORT_DIR, n)));
@@ -376,8 +378,8 @@ ipcMain.on('folderOpen', (e, on) => {
 });
 ipcMain.on('focus', (e, on) => {
   if (!win) return;
-  if (on) { win.setFocusable(true); win.focus(); }
-  else { win.blur(); win.setFocusable(false); sendToBottom(win); }
+  if (on) { if (MAC) { app.focus({ steal: true }); if (!holeTimer && !peekingMain) win.setAlwaysOnTop(true, 'floating'); } win.setFocusable(true); win.focus(); } // Mac: raise above open windows (the tour); sendToBottom below puts it back
+  else { win.blur(); win.setFocusable(false); if (MAC && !holeTimer && !peekingMain) win.setAlwaysOnTop(false); sendToBottom(win); }
   applyMouse(); setTimeout(applyMouse, 120);
 });
 ipcMain.on('anim', (e, name, r) => log('anim', name, r));
@@ -434,5 +436,6 @@ app.whenReady().then(() => {
     } catch (e) { log('self-test startup failed', e.stack || e.message || e); }
   }
 });
+app.on('activate', () => { if (win && !win.isDestroyed() && Date.now() - STARTED > 5000) openSettings(); }); // macOS: opening Hive again sends 'activate', not a second process
 app.on('second-instance', () => { if (win) { win.showInactive(); pinToDesktop(win); } openSettings(); }); // starting Hive again opens Settings
 app.on('window-all-closed', e => { /* closing Settings must not quit Hive */ });

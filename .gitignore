@@ -7,3 +7,4 @@ app/tools/fixture-hive.json
 app/*.lnk
 *.reg
 restore-original.ps1
+app/build/winlist

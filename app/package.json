@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis",
-    "dist:mac": "electron-builder --mac dmg --universal"
+    "dist:mac": "electron-builder --mac dmg --arm64 --x64"
   },
   "build": {
     "appId": "com.hive.desktop",
@@ -60,7 +60,8 @@
         {
           "target": "dmg",
           "arch": [
-            "universal"
+            "arm64",
+            "x64"
           ]
         }
       ],
@@ -69,14 +70,24 @@
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
-      "artifactName": "Hive-${version}-mac.${ext}",
-      "x64ArchFiles": "**/*.node",
+      "artifactName": "Hive-${version}-mac-${arch}.${ext}",
+      "electronLanguages": [
+        "en",
+        "en_US"
+      ],
+      "extraResources": [
+        {
+          "from": "build/winlist",
+          "to": "winlist"
+        }
+      ],
       "extendInfo": {
         "NSHumanReadableCopyright": "Personal build"
       }
     },
     "dmg": {
       "title": "Hive ${version}",
+      "format": "UDBZ",
       "window": {
         "width": 540,
         "height": 380

@@ -117,8 +117,9 @@ module.exports = (win, { P, log, W32, hwndOf, sendToBottom, DATA_DIR, openSettin
         R.zorder = { hiveIndex: me, progmanIndex: pm, visibleWindowsAbove: visAbove, belowEverythingButDesktop: me >= 0 && pm > me }; }
       // macOS: Hive sits on the desktop-icon level + 1 (below normal windows, level 0), reads mouse buttons, and can list other windows
       if (MAC && P && P.native) { const M = P.native, nw = P.hwndOf(win);
-        const was = process.env.HIVE_HOLES; process.env.HIVE_HOLES = '1'; let rects = 0; // window list skipped: see platform/mac.js appWindowRects if (was === undefined) delete process.env.HIVE_HOLES; else process.env.HIVE_HOLES = was;
-        R.macDesktop = { level: nw ? M.level(nw) : null, iconLevel: M.levelForKey(18), belowNormal: nw ? M.level(nw) < 0 : false, buttons: P.mouseButtons(), windowRects: Array.isArray(rects) ? rects.length : rects }; }
+        P.appWindowRects(); await wait(900); const rects = P.appWindowRects(), hh = P.holesInfo(); // the helper process lists other windows (own process: cannot crash Hive)
+        R.macDesktop = { level: nw ? M.level(nw) : null, iconLevel: M.levelForKey(18), belowNormal: nw ? M.level(nw) < 0 : false, buttons: P.mouseButtons(), windowRects: Array.isArray(rects) ? rects.length : -1, helper: hh };
+        try { const wf = await P.wallpaperFile(); R.macWallpaper = { file: !!wf }; } catch (e) { R.macWallpaper = { error: String(e.message || e) }; } } // informational only: a runner may have no desktop picture
       // click-through at the OS level (hive briefly lifted on top so WindowFromPoint can see it)
       if (W32) {
         const hex = await js(`(() => { const r = document.querySelector('.hex:not(.add-hex) .fill').getBoundingClientRect(); return [r.x + r.width/2, r.y + r.height/2]; })()`);
@@ -164,7 +165,7 @@ module.exports = (win, { P, log, W32, hwndOf, sendToBottom, DATA_DIR, openSettin
       // Hive's screen (e.g. straight onto another monitor) or empty desktop lets them through again
       { const c = await js(`(() => { const r = document.querySelector('.hex:not(.add-hex) .fill').getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; })()`);
         const at = async (x, y) => { win.webContents.send('cursor', x, y, false); await wait(250); return js(`HiveUI.interactive`); };
-        R.clickThrough = { overHex: await at(c[0], c[1]), leftScreen: await at(-1, -1), backOnHex: await at(c[0], c[1]), emptyDesktop: await at(5, 5) }; }
+        R.clickThroughCursor = { overHex: await at(c[0], c[1]), leftScreen: await at(-1, -1), backOnHex: await at(c[0], c[1]), emptyDesktop: await at(5, 5) }; }
       // spring-loaded folders (synthetic drag events, never the real mouse): hover a hexagon -> it opens; a slot shows
       // where the app lands; drop puts it there; a drop on empty desktop makes a shortcut (scratch folder in tests)
       { log('[test] step spring'); const D = `(t, x, y) => document.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: new DataTransfer() }))`;

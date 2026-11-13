@@ -265,7 +265,7 @@
     const typing = document.activeElement && /INPUT/.test(document.activeElement.tagName);
     if (pickerEl) return; // the app picker handles its own keys
     if (e.key === 'Escape') { if (menuEl) closeMenu(); else if (!typing) { if ($('.panel.on')) closeFolder(); else if (peeking) endPeek(); } return; }
-    if (!openId || menuEl || typing || e.ctrlKey || e.altKey) return;
+    if (!openId || menuEl || typing || e.ctrlKey || e.altKey || e.metaKey) return;
     const items = [...document.querySelectorAll('.panel.on .item')]; if (!items.length) return;
     let i = items.indexOf(document.activeElement); const cols = items.filter(b => b.offsetTop === items[0].offsetTop).length;
     const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
@@ -313,7 +313,7 @@
       const r = panel.getBoundingClientRect();
       if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) {
         end(); commit(); note('drag-out start', it.name); closeFolder(); draggingOut = true; dragSrc = { f, it }; lastDragged = { f, it, t: Date.now() }; refreshInteractive();
-        const done = () => { note('drag-out done'); setTimeout(() => { dragSrc = null; }, 400); if (springOpen && $('.panel.on')) { springOpen = null; closeFolder(); } if (draggingOut) { draggingOut = false; refreshInteractive(); } }; setTimeout(done, 60000); // safety net
+        let fin = false; const done = () => { if (fin) return; fin = true; clearTimeout(safety); note('drag-out done'); setTimeout(() => { dragSrc = null; }, 400); if (springOpen && $('.panel.on')) { springOpen = null; closeFolder(); } if (draggingOut) { draggingOut = false; refreshInteractive(); } }; const safety = setTimeout(done, 60000); // safety net
         ended = true; Promise.resolve(api.dragOut && api.dragOut(it.path, it.name, false, it.icon)).then(r => { if (r && r.desktop) movedToDesktop(f, it, r.desktop); }).finally(done); return; }
       const over = document.elementFromPoint(ev.clientX, ev.clientY), o = over && over.closest('.item');
       if (o && o !== b && o.parentElement === grid) { const q = o.getBoundingClientRect(); grid.insertBefore(b, ev.clientX > q.left + q.width / 2 ? o.nextSibling : o); }
@@ -527,7 +527,7 @@
     state.folders.splice(idx, 1); releaseItems(gone.items);
     const a = el.animate([{ opacity: 1, transform: el.style.transform }, { opacity: 0, transform: el.style.transform + ' scale(.6)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
     a.finished.then(() => { els.delete(id); el.remove(); if (state.settings.shape !== 'custom') applyShape(state.settings.shape); else { render(true); save(); } });
-    toast(`Deleted “${gone.name}” (its items are back on your desktop)`, async () => {
+    toast(`Deleted “${gone.name}”`, async () => {
       state.folders.splice(idx, 0, gone); await adoptItems(gone.items);
       if (state.settings.shape !== 'custom') applyShape(state.settings.shape); else { render(true); save(); }
     });
@@ -867,7 +867,7 @@
     { const its = state.folders.flatMap(f => f.items), np = await api.heal(its.map(i => i.path)); // re-find files that were moved
       if (its.some((it, k) => it.path !== np[k])) { its.forEach((it, k) => { it.path = np[k]; }); save(); }
       // Hive keeps its own copy of desktop shortcuts, so a tidy desktop never breaks Hive (copies only; originals untouched)
-      const sc = its.filter(i => /\.(lnk|url)$/i.test(i.path || '')); if (sc.length && api.adopt) { const cp = await api.adopt(sc.map(i => i.path));
+      const sc = its.filter(i => i.path && (api.platform === 'darwin' ? !/^[a-z][a-z0-9+.-]*:\/\//i.test(i.path) : /\.(lnk|url)$/i.test(i.path))); if (sc.length && api.adopt) { const cp = await api.adopt(sc.map(i => i.path));
         if (sc.some((it, k) => it.path !== cp[k])) { sc.forEach((it, k) => { it.path = cp[k]; }); save(); } } }
     const all = state.folders.flatMap(f => f.items.map(i => i.path));
     if (all.length) api.icons(all).then(map => { let ch = false; for (const f of state.folders) for (const i of f.items) if (map[i.path] && map[i.path] !== i.icon) { i.icon = map[i.path]; ch = true; } if (ch) { state.folders.forEach(f => paint(els.get(f.id), f)); save(); } });

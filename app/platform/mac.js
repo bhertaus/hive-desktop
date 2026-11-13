@@ -1,8 +1,8 @@
 // macOS platform layer: the same functions as platform/win.js, done the Mac way (2026-11-13 Mac port).
 //  - desktop layer: the window sits just above Finder's desktop icons (kCGDesktopIconWindowLevel + 1), on every Space,
 //    below every normal window (set through the Objective-C runtime with koffi; no native addon to build)
-//  - mouse buttons: CGEventSourceButtonState; other windows (folder "holes"): CGWindowListCopyWindowInfo (bounds only,
-//    which needs no Screen Recording permission)
+//  - mouse buttons: CGEventSourceButtonState; other windows (folder "holes"): a small native helper, native/mac/winlist.c
+//    (CGWindowListCopyWindowInfo, bounds only: needs no Screen Recording permission), in its own process
 //  - icons: NSWorkspace iconForFile via a small JXA script (osascript), 256 px PNGs, the exact icon Finder shows
 //  - shortcuts: .webloc / .inetloc links and symlinks; Finder aliases follow moved files by themselves
 //  - apps: .app bundles in /Applications, ~/Applications, /System/Applications (+ Utilities) and Steam games
@@ -37,8 +37,7 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
   try {
     const koffi = require('koffi'), objc = koffi.load('/usr/lib/libobjc.A.dylib');
     const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics');
-    const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation');
-    const sel = objc.func('uintptr_t sel_registerName(const char *name)');
+        const sel = objc.func('uintptr_t sel_registerName(const char *name)');
     const send = objc.func('objc_msgSend', 'uintptr_t', ['uintptr_t', 'uintptr_t']);
     const sendL = objc.func('objc_msgSend', 'void', ['uintptr_t', 'uintptr_t', 'int64_t']);
     const sendU = objc.func('objc_msgSend', 'void', ['uintptr_t', 'uintptr_t', 'uint64_t']);
@@ -51,16 +50,7 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
       setCollectionBehavior: (w, b) => sendU(w, s('setCollectionBehavior:'), b),
       levelForKey: cg.func('int32_t CGWindowLevelForKey(int32_t key)'),
       buttonState: cg.func('bool CGEventSourceButtonState(int32_t state, uint32_t button)'),
-      windowList: cg.func('uintptr_t CGWindowListCopyWindowInfo(uint32_t option, uint32_t relativeTo)'),
-      rectFromDict: cg.func('bool CGRectMakeWithDictionaryRepresentation(uintptr_t dict, _Out_ void *rect)'),
-      count: cf.func('long CFArrayGetCount(uintptr_t arr)'),
-      at: cf.func('uintptr_t CFArrayGetValueAtIndex(uintptr_t arr, long i)'),
-      get: cf.func('uintptr_t CFDictionaryGetValue(uintptr_t dict, uintptr_t key)'),
-      num: cf.func('bool CFNumberGetValue(uintptr_t n, long type, _Out_ void *out)'),
-      str: cf.func('uintptr_t CFStringCreateWithCString(uintptr_t alloc, const char *s, uint32_t enc)'),
-      release: cf.func('void CFRelease(uintptr_t ref)'),
     };
-    M.key = {}; for (const k of ['kCGWindowLayer', 'kCGWindowBounds', 'kCGWindowOwnerPID', 'kCGWindowAlpha']) M.key[k] = Number(M.str(0, k, 0x08000100 /* UTF-8 */));
   } catch (e) { log('koffi unavailable on macOS, desktop level off:', e.message); M = null; }
   const nsWindow = w => { try { const v = w.getNativeWindowHandle(); return M ? M.window(Number(v.readBigUInt64LE())) : 0; } catch (e) { return 0; } };
   const hwndOf = nsWindow;
@@ -71,13 +61,13 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
   }
   function pinToDesktop(w) {
     if (!w || w.isDestroyed()) return;
-    try { w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false }); } catch (e) {}
+    try { w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true }); } catch (e) {}
     const nw = M && nsWindow(w);
     if (nw) try { M.setCollectionBehavior(nw, 1 /* canJoinAllSpaces */ | 16 /* stationary */ | 64 /* ignoresCycle */); } catch (e) {}
     sendToBottom(w);
   }
   const mouseButtons = () => { if (!M) return 0; try { return (M.buttonState(0, 0) ? 1 : 0) | (M.buttonState(0, 1) ? 2 : 0); } catch (e) { return 0; } };
-  const hiveUnder = () => true; // macOS delivers the first click to Hive (acceptFirstMouse), so a press on Hive is never eaten
+  const hiveUnder = () => false; // macOS never eats the first click (acceptFirstMouse), so the replay guard stays off; without a hit-test it would fire on clicks in windows that cover a hexagon
   function endFrozenCopy() { // older copies of this same app (same executable), not this one or its helpers
     const lines = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', timeout: 5000 }).split('\n'), ended = [];
     for (const l of lines) { const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l); if (!m) continue; const pid = +m[1], ppid = +m[2], cmd = m[3];
@@ -91,36 +81,48 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
   const finderShowsIcons = () => { try { return !/^(0|false|no)$/i.test(execFileSync('defaults', ['read', 'com.apple.finder', 'CreateDesktop'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch (e) { return true; } };
   function desktopIcons(hide) {
     hide = !!hide; if (TEST) { iconsHidden = hide; return; }
-    if (iconsHidden === null) iconsHidden = !finderShowsIcons();
+    if (iconsHidden === null) iconsHidden = hide ? !finderShowsIcons() : false; // setting off at start: Finder's own switch is left alone
     if (hide === iconsHidden) return;
     try { execFileSync('defaults', ['write', 'com.apple.finder', 'CreateDesktop', '-bool', hide ? 'false' : 'true']); execFile('killall', ['Finder'], () => {}); iconsHidden = hide; log('desktop icons', hide ? 'hidden (Finder)' : 'shown (Finder)'); }
     catch (e) { log('desktop icons switch failed', e.message); }
   }
 
   // ---------- other app windows (holes in the dim while a folder is open) ----------
-  function appWindowRects(ownWins) {
-    if (!M || !process.env.HIVE_MAC_HOLES) return []; // off until verified on a Mac: crashed the CI run 43488860052 (2026-11-13)
-    const wa = screen.getPrimaryDisplay().workArea, out = [], nb = Buffer.alloc(8), rb = Buffer.alloc(32);
-    let arr = 0; try { arr = Number(M.windowList(1 /* OnScreenOnly */ | 16 /* ExcludeDesktopElements */, 0)); } catch (e) { return out; }
-    if (!arr) return out;
+  // A tiny native helper (native/mac/winlist.c) lists the other windows in its own process; a crash there can never take
+  // Hive down (reading the list through koffi inside Hive segfaulted the CI run 43488860052). It only runs while a folder is open.
+  let helper = null, helperRects = [], helperBuf = '', helperPending = [], helperLastAsk = 0, helperTimer = null, helperFails = 0, helperPath;
+  function findHelper() {
+    if (helperPath !== undefined) return helperPath;
+    helperPath = '';
+    for (const f of [path.join(process.resourcesPath || '', 'winlist'), path.join(__dirname, '..', 'build', 'winlist')]) if (fs.existsSync(f)) { helperPath = f; return f; }
+    const src = path.join(__dirname, '..', 'native', 'mac', 'winlist.c'), out = path.join(DATA_DIR, 'winlist'); // run from source: build it once
+    try { if (fs.existsSync(src)) { execFileSync('clang', ['-O2', src, '-framework', 'CoreGraphics', '-framework', 'CoreFoundation', '-o', out], { timeout: 60000, stdio: 'ignore' }); helperPath = out; } } catch (e) { log('window helper not built:', e.message); }
+    return helperPath;
+  }
+  function stopHelper() { clearInterval(helperTimer); helperTimer = null; if (helper) { try { helper.kill(); } catch (e) {} helper = null; } helperRects = []; helperBuf = ''; helperPending = []; }
+  function startHelper() {
+    const bin = helperFails < 3 && findHelper(); if (!bin) return;
     try {
-      const n = M.count(arr), numOf = (d, k, type) => { const v = Number(M.get(d, M.key[k])); if (!v || !M.num(v, type, nb)) return null; return type === 13 ? nb.readDoubleLE(0) : Number(nb.readBigInt64LE(0)); };
-      for (let i = 0; i < n && i < 600; i++) { const d = Number(M.at(arr, i));
-        if (numOf(d, 'kCGWindowLayer', 4 /* SInt64 */) !== 0) continue; // only normal app windows (not the Dock, menu bar, Hive's own desktop level)
-        if (numOf(d, 'kCGWindowOwnerPID', 4) === process.pid) continue;
-        const alpha = numOf(d, 'kCGWindowAlpha', 13 /* Float64 */); if (alpha !== null && alpha < 0.05) continue;
-        const bd = Number(M.get(d, M.key.kCGWindowBounds)); if (!bd || !M.rectFromDict(bd, rb)) continue;
-        const r = { x: rb.readDoubleLE(0), y: rb.readDoubleLE(8), width: rb.readDoubleLE(16), height: rb.readDoubleLE(24) };
-        if (r.width < 60 || r.height < 40) continue;
-        const x = Math.max(r.x, wa.x), y = Math.max(r.y, wa.y), x2 = Math.min(r.x + r.width, wa.x + wa.width), y2 = Math.min(r.y + r.height, wa.y + wa.height);
-        if (x2 <= x || y2 <= y) continue;
-        if ((x2 - x) * (y2 - y) > wa.width * wa.height * .9) continue; // a full-screen window counts as the background
-        out.push({ x: x - wa.x, y: y - wa.y, w: x2 - x, h: y2 - y });
-      }
-    } catch (e) { log('window list failed', e.message); }
-    try { M.release(arr); } catch (e) {}
+      const ch = helper = require('child_process').spawn(bin, [String(process.pid)], { stdio: ['ignore', 'pipe', 'ignore'] });
+      ch.stdout.on('data', d => { helperBuf += d; let i;
+        while ((i = helperBuf.indexOf('\n')) >= 0) { const line = helperBuf.slice(0, i).trim(); helperBuf = helperBuf.slice(i + 1);
+          if (line === '--') { helperRects = helperPending; helperPending = []; } else { const v = line.split(' ').map(Number); if (v.length === 4 && v.every(Number.isFinite)) helperPending.push({ x: v[0], y: v[1], w: v[2], h: v[3] }); } } });
+      ch.on('error', e => { helperFails++; log('window helper failed', e.message); if (helper === ch) helper = null; });
+      ch.on('exit', code => { if (helper === ch) { helper = null; helperRects = []; if (Date.now() - helperLastAsk < 3000) helperFails++; } });
+      helperTimer = setInterval(() => { if (Date.now() - helperLastAsk > 3000) stopHelper(); }, 1000); // nobody asks while no folder is open
+    } catch (e) { helperFails++; log('window helper failed', e.message); helper = null; }
+  }
+  function appWindowRects() {
+    helperLastAsk = Date.now(); if (!helper) startHelper();
+    const wa = screen.getPrimaryDisplay().workArea, out = [];
+    for (const r of helperRects) {
+      const x = Math.max(r.x, wa.x), y = Math.max(r.y, wa.y), x2 = Math.min(r.x + r.w, wa.x + wa.width), y2 = Math.min(r.y + r.h, wa.y + wa.height);
+      if (x2 <= x || y2 <= y || (x2 - x) * (y2 - y) > wa.width * wa.height * .9) continue; // a full-screen window counts as the background
+      out.push({ x: x - wa.x, y: y - wa.y, w: x2 - x, h: y2 - y });
+    }
     return out;
   }
+  app.on('will-quit', stopHelper);
 
   // ---------- real icons (NSWorkspace, 256 px PNGs) ----------
   const iconKey = p => p;
@@ -148,7 +150,7 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
   const isLink = p => /\.(webloc|inetloc)$/i.test(p);
   const isSymlink = p => { const st = lstat(p); return !!(st && st.isSymbolicLink()); };
   function isAlias(p) { // Finder alias files hold bookmark data ("book" ... "mark")
-    const st = lstat(p); if (!st || !st.isFile() || st.size > 1 << 20 || path.extname(p)) return false;
+    const st = lstat(p); if (!st || !st.isFile() || st.size > 1 << 20) return false;
     try { const fd = fs.openSync(p, 'r'), b = Buffer.alloc(16); fs.readSync(fd, b, 0, 16, 0); fs.closeSync(fd); return b.toString('latin1', 0, 4) === 'book' && b.toString('latin1', 8, 12) === 'mark'; } catch (e) { return false; }
   }
   const isShortcut = p => isLink(p) || isSymlink(p) || isAlias(p);
@@ -161,7 +163,7 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
   }
   function writeShortcut(f, d) { const tmp = f + '.hive-tmp'; fs.rmSync(tmp, { force: true }); fs.symlinkSync(d.target, tmp); fs.renameSync(tmp, f); return true; }
   function copyShortcut(src, dest) {
-    if (isSymlink(src)) return fs.symlinkSync(fs.readlinkSync(src), dest);
+    if (isSymlink(src)) return fs.symlinkSync(path.resolve(path.dirname(src), fs.readlinkSync(src)), dest);
     execFileSync('cp', ['-p', src, dest]); // keeps an alias file's Finder flags
   }
   const isBundle = p => /\.app$/i.test(p) && (() => { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } })();
@@ -246,8 +248,8 @@ module.exports = function macPlatform({ app, shell, screen, fs, path, log, DATA_
     labels: { os: 'macOS', computer: 'Mac', fileManager: 'Finder', tools: 'macOS tools', store: 'App Store apps', login: 'Open Hive at login', hideIcons: 'Hide desktop icons', menuBar: 'menu bar' },
     windowOptions: { acceptFirstMouse: true, roundedCorners: false, enableLargerThanScreen: true },
     settingsWindowOptions: {},
-    pinToDesktop, sendToBottom, afterFloat: w => sendToBottom(w), shellNotify: () => {}, mouseButtons, hiveUnder, endFrozenCopy,
-    desktopIcons, iconsHidden: () => !!iconsHidden, appWindowRects,
+    pinToDesktop, sendToBottom, afterFloat: w => pinToDesktop(w), shellNotify: () => {}, mouseButtons, hiveUnder, endFrozenCopy,
+    desktopIcons, iconsHidden: () => !!iconsHidden, appWindowRects, holesInfo: () => ({ running: !!helper, path: helperPath, fails: helperFails }),
     iconKey, fileUrl, fromFileUrl, extractIcons,
     isShortcut, isTextShortcut, textShortcutEditable, isShortcutEntry, readShortcut, writeShortcut, copyShortcut, isBundle, describeOne, makeDragFile, makeShortcut,
     desktopDirs, isSharedDesktop, shortcutDirs, isVirtual, launchVirtual, collectApps, wallpaperFile,
