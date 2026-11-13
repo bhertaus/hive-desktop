@@ -245,7 +245,10 @@
   if (window.hiveSettings.platform === 'darwin') { const L = (id, t, sm) => { const r = $(id) && $(id).closest('.row'); if (!r) return; r.querySelector('span').firstChild.textContent = t; if (sm) r.querySelector('small').textContent = sm; };
     L('#startWithWindows', 'Open Hive at login'); L('#hideDesktopIcons', 'Hide desktop icons', 'Turns off Finder’s desktop icons (Finder restarts once); your files stay where they are'); }
   $('#startWithWindows').onchange = e => send('setting', ['startWithWindows', e.target.checked]);
-  $('#hideDesktopIcons').onchange = e => send('setting', ['hideDesktopIcons', e.target.checked]);
+  $('#hideDesktopIcons').onchange = e => { // macOS: this flips Finder's own switch and restarts Finder, so ask first
+    if (e.target.checked && window.hiveSettings.platform === 'darwin' && !confirm('Hide desktop icons?\n\nFinder restarts once (its windows reopen). Your files stay where they are. Turn this off here to bring the icons back.')) { e.target.checked = false; return; }
+    send('setting', ['hideDesktopIcons', e.target.checked]); };
+  if (window.hiveSettings.platform === 'darwin') document.querySelectorAll('.hint').forEach(p => { p.innerHTML = p.innerHTML.replace('in your Windows profile', 'in ~/Library/Application Support/Hive'); });
   $('#showPreviews').onchange = e => send('setting', ['showPreviews', e.target.checked]);
   $('#suggestSort').onchange = e => send('setting', ['suggestSort', e.target.checked]);
   $('#newFolder').onclick = () => send('new-folder');

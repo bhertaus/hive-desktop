@@ -30,6 +30,10 @@ const checks = [
   ['switch folders without closing', () => g('switchFolder.opened') && g('switchFolder.panelOnScreen')],
   ['Add apps picker: list, search, add, Esc', () => g('picker.open') && g('picker.tiles') > 0 && g('picker.added') >= 1 && g('picker.closed') && g('picker.escClosesOnlyPicker')],
 ];
+if (/^darwin/.test(R.platform || '')) checks.push(
+  ['Mac: Hive sits on the desktop level, below app windows', () => g('macDesktop.belowNormal') && g('macDesktop.level') === g('macDesktop.iconLevel') + 1],
+  ['Mac: mouse buttons and window list readable', () => g('macDesktop.buttons') === 0 && typeof g('macDesktop.windowRects') === 'number'],
+  ['Mac: real app icons in the picker', () => g('picker.iconsLoaded') > 0]);
 let bad = 0; for (const [name, fn] of checks) { let ok = false; try { ok = !!fn(); } catch (e) {} if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name); }
 if (R.error) console.log('error:', R.error);
 console.log(`${checks.length - bad}/${checks.length} passed on ${R.platform || 'unknown'}`); process.exit(bad);

@@ -45,4 +45,8 @@ jobs:
         if: always()
         with: { name: selftest-results, path: results }
       - uses: actions/upload-artifact@v4
-        with: { name: Hive-mac-dmg, path: app/dist/*.dmg }
+        with:
+          name: Hive-mac-dmg
+          path: |
+            app/dist/*.dmg
+            app/build/MAC-README.txt
