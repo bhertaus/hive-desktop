@@ -40,7 +40,8 @@ jobs:
           ls -la dist/*.dmg
           for a in mac-arm64 mac; do codesign --verify --deep --strict dist/$a/Hive.app && echo "SIGNATURE_OK $a"; lipo -archs dist/$a/Hive.app/Contents/MacOS/Hive; ls dist/$a/Hive.app/Contents/Resources/winlist; done
       - name: Which koffi binaries each app carries
-        run: for a in mac-arm64 mac; do echo "== $a"; find dist/$a/Hive.app -name '*.node' -path '*koffi*' -exec sh -c 'echo "$1: $(lipo -archs "$1")"' _ {} \; ; done
+        run: |
+          for a in mac-arm64 mac; do echo "== $a"; find dist/$a/Hive.app -name '*.node' -path '*koffi*' -exec sh -c 'echo "$1: $(lipo -archs "$1")"' _ {} \; ; done
       - name: Install from the Apple Silicon .dmg and self-test the installed app
         run: |
           DMG=$(ls dist/*arm64.dmg | head -1); hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/hivedmg
