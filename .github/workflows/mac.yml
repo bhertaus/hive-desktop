@@ -18,6 +18,11 @@ jobs:
         run: uname -m; sw_vers; node --version
       - name: Check scripts
         run: for f in main.js organize.js platform/*.js tools/selftest.js tools/check-selftest.js tools/make-fixture.js renderer/*.js shared/*.js preload*.js; do node --check "$f"; done
+      - name: Intel koffi binary (npm only installs the one for this runner's chip)
+        run: |
+          mkdir -p node_modules/@koromix/koffi-darwin-x64 && npm pack @koromix/koffi-darwin-x64@3.3.7 --pack-destination "$RUNNER_TEMP" >/dev/null
+          tar xzf "$RUNNER_TEMP"/koromix-koffi-darwin-x64-3.3.7.tgz -C node_modules/@koromix/koffi-darwin-x64 --strip-components=1
+          find node_modules/@koromix -name '*.node' -exec lipo -archs {} \; -print
       - name: Window-list helper (native, universal)
         run: clang -O2 -arch arm64 -arch x86_64 native/mac/winlist.c -framework CoreGraphics -framework CoreFoundation -o build/winlist && lipo -archs build/winlist && codesign -s - -f build/winlist
       - name: Self-test (from source)
@@ -34,6 +39,8 @@ jobs:
         run: |
           ls -la dist/*.dmg
           for a in mac-arm64 mac; do codesign --verify --deep --strict dist/$a/Hive.app && echo "SIGNATURE_OK $a"; lipo -archs dist/$a/Hive.app/Contents/MacOS/Hive; ls dist/$a/Hive.app/Contents/Resources/winlist; done
+      - name: Which koffi binaries each app carries
+        run: for a in mac-arm64 mac; do echo "== $a"; find dist/$a/Hive.app -name '*.node' -path '*koffi*' -exec sh -c 'echo "$1: $(lipo -archs "$1")"' _ {} \; ; done
       - name: Install from the Apple Silicon .dmg and self-test the installed app
         run: |
           DMG=$(ls dist/*arm64.dmg | head -1); hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/hivedmg
